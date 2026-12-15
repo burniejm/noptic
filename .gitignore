@@ -1,0 +1,9 @@
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.DS_Store
+# captures and generated output (large; may contain imagery of people/places)
+*.bin
+frames/
+captures/
