@@ -1,6 +1,6 @@
 """USB transport for the NOPTIC ECU (FTDI FT232H, VID:PID 0403:7DE0, custom PID).
 
-Only the FTDI requests verified in NOPTIC_HANDOFF.md are sent. They are volatile
+Only the FTDI requests documented in docs/PROTOCOL.md are sent. They are volatile
 (no EEPROM writes) and a power cycle restores defaults.
 """
 

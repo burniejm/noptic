@@ -47,4 +47,4 @@ Call the venv interpreter directly (`./.venv/bin/python`). The shell's `python` 
 - `tools/probe.py`: headless live diagnostics
 - `capture.py`, `decode.py`, `noptic.py`: the original experiment scripts, kept for reference
 
-See `NOPTIC_HANDOFF.md` for the protocol findings and open questions.
+See [`docs/PROTOCOL.md`](docs/PROTOCOL.md) for the protocol findings and open questions.

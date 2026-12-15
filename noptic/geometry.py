@@ -1,6 +1,6 @@
 """Frame geometry of the NOPTIC FPGA video stream (after FTDI status bytes are stripped).
 
-Determined empirically from captures (see NOPTIC_HANDOFF.md, "Verified stream structure"):
+Determined empirically from captures (see docs/PROTOCOL.md):
 
     frame = ROWS_PER_FRAME rows of STRIDE bytes
     row 0          all zero                          -> frame sync

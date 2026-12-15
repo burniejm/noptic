@@ -7,3 +7,6 @@ __pycache__/
 *.bin
 frames/
 captures/
+
+# local working notes (contain device serials)
+NOPTIC_HANDOFF.md
