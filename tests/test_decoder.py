@@ -87,6 +87,22 @@ def test_recovers_from_dropped_bytes_midstream():
         assert expected_pixels(f).tobytes() in got
 
 
+@pytest.mark.parametrize("lost", [1, 5, 20, 41])
+def test_small_byte_loss_never_yields_shifted_frames(lost):
+    # A loss shorter than the zero run around the sync row used to pass the sync check,
+    # leaving the decoder "locked" at the wrong column phase: every later frame came out
+    # shifted sideways with a black strip of padding on one edge.
+    data, frames = stream(8)
+    cut = 12345 + 3 * G.frame_bytes + 100_000  # inside frame 3
+    damaged = data[:cut] + data[cut + lost :]
+    d, out = decode_chunks(damaged, iter(lambda: 4096, None))
+    valid = {expected_pixels(f).tobytes() for f in frames}
+    assert all(fr.pixels.tobytes() in valid for fr in out)
+    got = {fr.pixels.tobytes() for fr in out}
+    for f in frames[4:-1]:
+        assert expected_pixels(f).tobytes() in got
+
+
 def test_no_sync_keeps_buffer_bounded():
     d = StreamDecoder()
     junk = np.random.default_rng(1).integers(1, 256, 2_000_000, dtype=np.uint8).tobytes()

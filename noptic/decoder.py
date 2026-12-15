@@ -78,7 +78,11 @@ class StreamDecoder:
             p = self._pos
             if len(self._buf) - p < need:
                 break
-            if not (self._is_sync(p) and self._is_sync(p + g.frame_bytes)):
+            # The zero run around a sync row is ~200 bytes longer than _is_sync checks, so a
+            # small loss of bytes can still pass it at the wrong column phase. Real frames
+            # have all-zero padding columns, so also require that: it rejects both a frame
+            # torn by a mid-frame loss and a lock that has slipped sideways.
+            if not (self._is_sync(p) and self._is_sync(p + g.frame_bytes) and self._padding_clean(p)):
                 self.stats.sync_lost += 1
                 self._pos = None
                 self._drop(p + 1)
@@ -94,6 +98,10 @@ class StreamDecoder:
         g = self.g
         n = g.stride * g.sync_rows + g.header_zero_bytes
         return not any(memoryview(self._buf)[off : off + n])
+
+    def _padding_clean(self, p: int) -> bool:
+        a = np.frombuffer(self._buf, dtype=np.uint8)  # view; gone on return, before any resize
+        return self._pad_score(a, p) == 0
 
     def _emit(self, p: int) -> Frame:
         g = self.g
