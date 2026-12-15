@@ -20,6 +20,7 @@ Call the venv interpreter directly (`./.venv/bin/python`). The shell's `python` 
 ```sh
 ./.venv/bin/python -m noptic.viewer                           # live from the ECU
 ./.venv/bin/python -m noptic.viewer --replay noptic_payload.bin
+./.venv/bin/python -m noptic.handheld                         # touchscreen UI in an 800x480 window
 ./.venv/bin/python -m tools.probe --seconds 10                # headless stats, no window
 ./.venv/bin/python -m pytest -q tests
 ```
@@ -36,6 +37,23 @@ Call the venv interpreter directly (`./.venv/bin/python`). The shell's `python` 
 | space | start/stop MP4 recording |
 | f | fullscreen |
 
+The desktop viewer above uses OpenCV. `noptic.handheld` is the touchscreen UI for the device. Its buttons are PALETTE, ZOOM, FLIP, SNAP, REC and INFO, and holding INFO for 2 s quits. It responds to the keys `p z f s` space `i q` as well.
+
+## Raspberry Pi
+
+Tested so far only in 800×480 windowed mode on macOS, not yet on a Pi.
+
+```sh
+git clone <this repo> ~/noptic && cd ~/noptic
+sudo ./deploy/install.sh            # apt packages, udev rule for 0403:7de0, systemd unit
+# log out and back in, then:
+python3 -m tools.probe --seconds 10 # headless check: expect ~30 unique fps, sync lost 0
+SDL_VIDEODRIVER=kmsdrm python3 -m noptic.handheld --fullscreen
+sudo systemctl enable --now noptic  # start at boot
+```
+
+The UI draws straight to the display through KMS/DRM, so use Raspberry Pi OS Lite or boot to the console rather than the desktop. Snapshots and recordings go to `~/captures`.
+
 ## Layout
 
 - `noptic/transport.py`: USB discovery, FTDI sync-FIFO setup, reads, cleanup
@@ -43,7 +61,11 @@ Call the venv interpreter directly (`./.venv/bin/python`). The shell's `python` 
 - `noptic/geometry.py`: stream geometry constants
 - `noptic/capture.py`: background capture thread, USB/replay sources, reconnect handling
 - `noptic/render.py`: contrast, palettes and transforms (display only)
-- `noptic/viewer.py`: OpenCV viewer
+- `noptic/viewer.py`: OpenCV desktop viewer (development)
+- `noptic/handheld.py`: fullscreen touchscreen UI (pygame/SDL)
+- `noptic/recording.py`: snapshots, MP4 recording, rate counters
+- `deploy/`: Pi install script, udev rule, systemd unit
+- `docs/`: build-log blog (GitHub Pages, Jekyll) and `docs/PROTOCOL.md`; `tools/blog_figures.py` regenerates its charts
 - `tools/probe.py`: headless live diagnostics
 - `capture.py`, `decode.py`, `noptic.py`: the original experiment scripts, kept for reference
 

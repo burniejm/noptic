@@ -1,0 +1,6 @@
+title: noptic
+description: Turning an automotive night-vision camera into a handheld thermal viewer.
+theme: minima
+baseurl: "/noptic"
+exclude:
+  - PROTOCOL.md

@@ -1,0 +1,19 @@
+# Template: install.sh fills in @USER@, @HOME@ and @REPO@.
+[Unit]
+Description=NOPTIC handheld thermal viewer
+After=local-fs.target systemd-udev-settle.service
+
+[Service]
+Type=simple
+User=@USER@
+SupplementaryGroups=video render input plugdev
+WorkingDirectory=@REPO@
+Environment=SDL_VIDEODRIVER=kmsdrm
+Environment=NOPTIC_OUT=@HOME@/captures
+ExecStart=/usr/bin/python3 -m noptic.handheld --fullscreen
+# Holding INFO exits cleanly (status 0) and stays stopped; crashes restart.
+Restart=on-failure
+RestartSec=2
+
+[Install]
+WantedBy=multi-user.target

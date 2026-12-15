@@ -1,0 +1,2 @@
+# NOPTIC ECU (FTDI FT232H with custom PID): allow non-root access via libusb.
+SUBSYSTEM=="usb", ATTRS{idVendor}=="0403", ATTRS{idProduct}=="7de0", MODE="0660", GROUP="plugdev", TAG+="uaccess"

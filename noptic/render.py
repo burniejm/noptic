@@ -70,6 +70,9 @@ class Renderer:
 
         return fit(bgr, out_size)
 
+    def render_blank(self, out_size) -> np.ndarray:
+        return np.zeros((out_size[1], out_size[0], 3), np.uint8)
+
     @property
     def palette_name(self):
         return PALETTES[self.palette]

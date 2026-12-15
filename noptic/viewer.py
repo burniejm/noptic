@@ -1,4 +1,4 @@
-"""Live thermal viewer.
+"""Desktop thermal viewer (OpenCV window), for development on the Mac.
 
     python -m noptic.viewer                          # live from the ECU over USB
     python -m noptic.viewer --replay noptic_payload.bin
@@ -6,34 +6,19 @@
 
 Keys: q/Esc quit · p palette · a auto-contrast · +/- zoom · h/v flip · r rotate
       d HUD · s snapshot · space start/stop recording · f fullscreen
+
+For the touchscreen handheld, see noptic.handheld.
 """
 
 import argparse
-import time
-from datetime import datetime
-from pathlib import Path
 
 import cv2
-import numpy as np
 
-from .capture import CaptureWorker, FileSource, UsbSource
+from .capture import CaptureWorker, add_source_args, make_source
+from .recording import Rate, Recorder
 from .render import PALETTES, Renderer
 
 WINDOW = "NOPTIC"
-
-
-class Rate:
-    """Events per second over a sliding ~1 s window."""
-
-    def __init__(self):
-        self.t, self.n, self.value = time.monotonic(), 0, 0.0
-
-    def update(self, count):
-        now = time.monotonic()
-        if now - self.t >= 1.0:
-            self.value = (count - self.n) / (now - self.t)
-            self.t, self.n = now, count
-        return self.value
 
 
 def _hud(img, lines):
@@ -45,27 +30,19 @@ def _hud(img, lines):
 
 
 def main(argv=None):
-    ap = argparse.ArgumentParser(description="NOPTIC live thermal viewer")
-    ap.add_argument("--replay", help="replay a capture file instead of live USB")
-    ap.add_argument("--raw", action="store_true", help="replay file still contains FTDI status bytes")
-    ap.add_argument("--dump", help="also write the live stripped payload stream to this file")
+    ap = argparse.ArgumentParser(description="NOPTIC desktop thermal viewer")
+    add_source_args(ap)
     ap.add_argument("--size", default="968x762", help="window size WxH (default ~3x sensor)")
     ap.add_argument("--fullscreen", action="store_true")
-    ap.add_argument("--read-size", type=int, default=65536, help="USB bulk read size in bytes")
     ap.add_argument("--out", default="captures", help="folder for snapshots and recordings")
     args = ap.parse_args(argv)
 
     size = tuple(int(v) for v in args.size.lower().split("x"))
-    out_dir = Path(args.out)
-
-    if args.replay:
-        source = FileSource(args.replay, raw=args.raw)
-    else:
-        source = UsbSource(read_size=args.read_size, dump_path=args.dump)
-    worker = CaptureWorker(source)
+    worker = CaptureWorker(make_source(args))
     worker.start()
 
     r = Renderer()
+    rec = Recorder(args.out)
     show_hud = True
     fullscreen = args.fullscreen
     cv2.namedWindow(WINDOW, cv2.WINDOW_NORMAL)
@@ -75,9 +52,7 @@ def main(argv=None):
 
     mb_rate, tx_rate, uniq_rate, disp_rate = Rate(), Rate(), Rate(), Rate()
     shown_seq, displayed, dropped = 0, 0, 0
-    writer, rec_path = None, None
-    blank = np.zeros((size[1], size[0], 3), np.uint8)
-    view = blank
+    view = r.render_blank(size)
 
     try:
         while True:
@@ -87,8 +62,7 @@ def main(argv=None):
                 shown_seq = snap.seq
                 view = r.render(snap.frame.pixels, size)
                 displayed += 1
-                if writer is not None:
-                    writer.write(view)
+                rec.write(view)
 
             img = view.copy()
             if show_hud:
@@ -101,7 +75,7 @@ def main(argv=None):
                     f"sync lost {snap.sync_lost}  resyncs {snap.sync_acquired}  "
                     f"reconnects {snap.reconnects}  timeouts {snap.timeouts}  ui-dropped {dropped}",
                     f"{r.palette_name}  contrast {'auto' if r.auto_contrast else 'linear'}  zoom {r.zoom:.1f}x"
-                    + ("  REC" if writer else ""),
+                    + ("  REC" if rec.recording else ""),
                 ]
                 if snap.error:
                     lines.append(f"capture thread died: {snap.error}")
@@ -134,27 +108,15 @@ def main(argv=None):
                 cv2.setWindowProperty(WINDOW, cv2.WND_PROP_FULLSCREEN,
                                       cv2.WINDOW_FULLSCREEN if fullscreen else cv2.WINDOW_NORMAL)
             elif key == ord("s") and snap.frame is not None:
-                out_dir.mkdir(exist_ok=True)
-                stamp = datetime.now().strftime("%Y%m%d-%H%M%S-%f")
-                cv2.imwrite(str(out_dir / f"{stamp}_raw.png"), snap.frame.pixels)  # unprocessed sensor bytes
-                cv2.imwrite(str(out_dir / f"{stamp}_view.png"), view)
-                print(f"snapshot saved: {out_dir}/{stamp}_*.png")
+                print(f"snapshot saved: {rec.snapshot(snap.frame.pixels, view)}")
             elif key == ord(" "):
-                if writer is None:
-                    out_dir.mkdir(exist_ok=True)
-                    rec_path = out_dir / f"{datetime.now():%Y%m%d-%H%M%S}.mp4"
-                    # Unique sensor frames arrive at ~30 Hz; one written per new frame.
-                    writer = cv2.VideoWriter(str(rec_path), cv2.VideoWriter_fourcc(*"mp4v"), 30, size)
-                    print(f"recording to {rec_path}")
-                else:
-                    writer.release()
-                    writer = None
-                    print(f"recording saved: {rec_path}")
+                was = rec.recording
+                path = rec.toggle(size)
+                print(f"{'recording saved' if was else 'recording to'}: {path}")
     except KeyboardInterrupt:
         pass
     finally:
-        if writer is not None:
-            writer.release()
+        rec.stop()
         worker.stop()
         worker.join(timeout=2.0)
         cv2.destroyAllWindows()

@@ -33,6 +33,11 @@ class UsbSource:
                 self.status = str(e)
                 time.sleep(1.0)
                 return b""
+            except usb.core.USBError as e:
+                # e.g. busy (another viewer has it) or access denied (Linux: udev rule missing)
+                self.status = f"cannot open ECU: {e}"
+                time.sleep(1.0)
+                return b""
         try:
             data = self.usb.read_payload()
         except usb.core.USBError as e:
@@ -152,3 +157,17 @@ class CaptureWorker(threading.Thread):
 
     def stop(self):
         self._stop.set()
+
+
+def add_source_args(ap):
+    """Command-line options shared by every front end."""
+    ap.add_argument("--replay", help="replay a capture file instead of live USB")
+    ap.add_argument("--raw", action="store_true", help="replay file still contains FTDI status bytes")
+    ap.add_argument("--dump", help="also write the live stripped payload stream to this file")
+    ap.add_argument("--read-size", type=int, default=65536, help="USB bulk read size in bytes")
+
+
+def make_source(args):
+    if args.replay:
+        return FileSource(args.replay, raw=args.raw)
+    return UsbSource(read_size=args.read_size, dump_path=args.dump)

@@ -63,12 +63,16 @@ class NopticUSB:
                 dev.detach_kernel_driver(INTERFACE)
         except (NotImplementedError, usb.core.USBError):
             pass  # macOS / no driver bound
-        usb.util.claim_interface(dev, INTERFACE)
-        dev.ctrl_transfer(0x40, SIO_SET_BITMODE, BITMODE_RESET, FTDI_INDEX)
-        time.sleep(0.1)
-        dev.ctrl_transfer(0x40, SIO_SET_BITMODE, BITMODE_SYNC_FIFO, FTDI_INDEX)
-        time.sleep(0.1)
-        dev.ctrl_transfer(0x40, SIO_SET_LATENCY_TIMER, self.latency_ms, FTDI_INDEX)
+        try:
+            usb.util.claim_interface(dev, INTERFACE)
+            dev.ctrl_transfer(0x40, SIO_SET_BITMODE, BITMODE_RESET, FTDI_INDEX)
+            time.sleep(0.1)
+            dev.ctrl_transfer(0x40, SIO_SET_BITMODE, BITMODE_SYNC_FIFO, FTDI_INDEX)
+            time.sleep(0.1)
+            dev.ctrl_transfer(0x40, SIO_SET_LATENCY_TIMER, self.latency_ms, FTDI_INDEX)
+        except usb.core.USBError:
+            usb.util.dispose_resources(dev)
+            raise
         self.dev = dev
         return self
 

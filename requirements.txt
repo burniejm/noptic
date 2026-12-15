@@ -1,5 +1,8 @@
+# Development on macOS. On the Raspberry Pi, deploy/install.sh uses apt packages instead.
 pyusb>=1.3
 numpy>=2.0
-opencv-python>=4.8   # on the Pi, opencv-python-headless or apt python3-opencv may be preferable
+opencv-python>=4.8
+pygame-ce>=2.5       # handheld UI (classic pygame from apt is also compatible)
 pillow>=10           # legacy decode.py only
+matplotlib>=3.8      # tools/blog_figures.py only
 pytest>=8            # tests
