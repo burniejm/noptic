@@ -41,10 +41,13 @@ The desktop viewer above uses OpenCV. `noptic.handheld` is the touchscreen UI fo
 
 ## Raspberry Pi
 
-Tested so far only in 800×480 windowed mode on macOS, not yet on a Pi.
+Tested on a Raspberry Pi 4B with Raspberry Pi OS Lite (64-bit, Debian 13 "trixie"), driving an HDMI monitor. The probe holds sync at about 10 MB/s and 30 unique fps, the same as on the Mac. The 4.3" DSI touchscreen is not tested yet.
+
+Flash **Raspberry Pi OS Lite (64-bit)** with Raspberry Pi Imager, and turn on SSH in its settings. Then, on the Pi:
 
 ```sh
-git clone <this repo> ~/noptic && cd ~/noptic
+sudo apt install -y git
+git clone https://github.com/burniejm/noptic.git ~/noptic && cd ~/noptic
 sudo ./deploy/install.sh            # apt packages, udev rule for 0403:7de0, systemd unit
 # log out and back in, then:
 python3 -m tools.probe --seconds 10 # headless check: expect ~30 unique fps, sync lost 0
@@ -53,6 +56,8 @@ sudo systemctl enable --now noptic  # start at boot
 ```
 
 The UI draws straight to the display through KMS/DRM, so use Raspberry Pi OS Lite or boot to the console rather than the desktop. Snapshots and recordings go to `~/captures`.
+
+Until the touchscreen is fitted, an HDMI monitor (on HDMI 0, next to the power socket) and a USB keyboard work: the UI fills the monitor at its own resolution, and the `p z f s` space `i q` keys control it.
 
 ## Layout
 
