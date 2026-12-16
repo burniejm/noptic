@@ -53,6 +53,7 @@ class Handheld:
         self.show_info = False
         self.toast, self.toast_until = "", 0.0
         self.press_key, self.press_t = None, 0.0
+        self.finger = None
         self.shown_seq = 0
         self.displayed = 0
         self.view_bgr = None
@@ -176,16 +177,35 @@ class Handheld:
 
     def handle(self, ev) -> bool:
         """Returns False to quit."""
+        if self.args.debug_input and ev.type != pygame.VIDEOEXPOSE:
+            print(pygame.event.event_name(ev.type), ev.dict, flush=True)
         if ev.type == pygame.QUIT:
             return False
-        # Touchscreens also produce synthesized mouse events in SDL; mouse events alone cover both.
-        if ev.type == pygame.MOUSEBUTTONDOWN and ev.button == 1:
-            self.press_key, self.press_t = self.button_at(ev.pos), time.monotonic()
-        elif ev.type == pygame.MOUSEBUTTONUP and ev.button == 1:
-            key, self.press_key = self.press_key, None
-            if key and key == self.button_at(ev.pos):
-                self.act(key)
-        elif ev.type == pygame.KEYDOWN:
+        # Touch arrives as FINGER* events with 0..1 coordinates. SDL may also synthesize mouse
+        # events from them (ev.touch is True) but doesn't reliably under kmsdrm, so use the
+        # finger events and ignore the synthesized ones to avoid double taps.
+        if ev.type in (pygame.FINGERDOWN, pygame.FINGERUP):
+            down = ev.type == pygame.FINGERDOWN
+            if not down and ev.finger_id != self.finger:
+                return True  # a lift from a finger other than the latest press
+            self.finger = ev.finger_id if down else None
+            w, h = self.screen_size
+            pos = (int(ev.x * w), int(ev.y * h))
+        elif ev.type in (pygame.MOUSEBUTTONDOWN, pygame.MOUSEBUTTONUP) and ev.button == 1:
+            if getattr(ev, "touch", False):
+                return True
+            pos, down = ev.pos, ev.type == pygame.MOUSEBUTTONDOWN
+        else:
+            pos = None
+        if pos is not None:
+            if down:
+                self.press_key, self.press_t = self.button_at(pos), time.monotonic()
+            else:
+                key, self.press_key = self.press_key, None
+                if key and key == self.button_at(pos):
+                    self.act(key)
+            return True
+        if ev.type == pygame.KEYDOWN:
             if ev.key in (pygame.K_q, pygame.K_ESCAPE):
                 return False
             k = {pygame.K_p: "palette", pygame.K_z: "zoom", pygame.K_f: "flip", pygame.K_s: "snap",
@@ -202,7 +222,8 @@ class Handheld:
         pygame.display.set_caption("NOPTIC")
         if self.args.fullscreen:
             pygame.mouse.set_visible(False)
-        self.layout(*screen.get_size())
+        self.screen_size = screen.get_size()
+        self.layout(*self.screen_size)
         self.worker.start()
         clock = pygame.time.Clock()
         start = time.monotonic()
@@ -238,6 +259,7 @@ def main(argv=None):
     ap.add_argument("--fullscreen", action="store_true", help="use the whole display (Pi)")
     ap.add_argument("--out", default=os.environ.get("NOPTIC_OUT", "captures"),
                     help="folder for snapshots and recordings")
+    ap.add_argument("--debug-input", action="store_true", help="print every input event SDL delivers")
     ap.add_argument("--exit-after", type=float, help=argparse.SUPPRESS)  # testing
     ap.add_argument("--screenshot", help=argparse.SUPPRESS)              # testing, with --exit-after
     Handheld(ap.parse_args(argv)).run()
